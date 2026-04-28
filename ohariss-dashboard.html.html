@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>OH‑ARISS | One Health AMR Surveillance – Tunisia (SIS model)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700;800&display=swap"
+    rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --bg-deep: #051e1a;
+            --card-bg: rgba(8, 30, 28, 0.75);
+            --accent: #00E5FF;
+            --accent2: #00ffc6;
+            --danger: #E7002B;
+            --warning: #FFB347;
+            --success: #1DB954;
+            --text: #e0f2e9;
+            --border: rgba(0, 229, 255, 0.2);
+            --radius: 1.2rem;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: radial-gradient(circle at 20% 30%, #0a2f2a, #020d0a);
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            color: var(--text);
+            padding: 10px 14px;
+            min-height: 100vh;
+        }
+        .app { max-width: 1420px; margin: 0 auto; }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+        .header-row h2 {
+            font-size: 1.2rem;
+            background: linear-gradient(90deg, #00ffc6, #00b4ff);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        .demo-tag {
+            font-size: 0.6rem;
+            background: rgba(231,0,43,0.2);
+            display: inline-block;
+            padding: 3px 14px;
+            border-radius: 30px;
+        }
+        .status-pill {
+            background: #0F4C4C;
+            border-radius: 30px;
+            padding: 4px 12px;
+            font-size: 0.6rem;
+            white-space: nowrap;
+        }
+
+        .kpi-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .kpi {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border-radius: var(--radius);
+            padding: 7px 14px;
+            flex:1;
+            min-width:110px;
+            border-left:3px solid var(--accent);
+        }
+        .kpi-value { font-size:1.6rem; font-weight:800; color:var(--accent); line-height:1; }
+        .kpi-label { font-size:0.6rem; opacity:0.75; }
+        .grade-badge {
+            font-size:0.6rem; padding:2px 8px; border-radius:20px; display:inline-block; margin-top:3px; font-weight:700;
+        }
+        .grade-critical{background:#B22234;color:#fff;}
+        .grade-high{background:#FF8C42;color:#000;}
+        .grade-moderate{background:#F4D03F;color:#000;}
+        .grade-watch{background:#2E7D64;color:#fff;}
+
+        .scenario-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+        .scenario-btn {
+            background: rgba(0,0,0,0.45); backdrop-filter:blur(6px);
+            border:1px solid rgba(0,255,198,0.25); border-radius:40px; padding:8px 14px;
+            font-size:0.68rem; font-weight:600; cursor:pointer; transition:0.2s; color:#cceee4; white-space:nowrap;
+        }
+        .scenario-btn:hover { background:rgba(0,255,198,0.15); border-color:#00ffc6; transform:translateY(-2px); color:#fff; }
+        .scenario-btn.active-scenario { background:linear-gradient(90deg, #00ffc6, #00b4ff); color:#000; border:none; font-weight:700; }
+        .reset-btn { background:rgba(231,0,43,0.25); border-color:rgba(231,0,43,0.5); }
+        .reset-btn:hover { background:rgba(231,0,43,0.5); border-color:#E7002B; }
+
+        .explain-box {
+            background:rgba(0,0,0,0.4); border-radius:16px; padding:10px 16px;
+            font-size:0.7rem; margin-bottom:14px; border-left:3px solid var(--accent2); line-height:1.4;
+        }
+
+        .grid-2col { display:grid; grid-template-columns:1.15fr 0.85fr; gap:14px; }
+        @media(max-width:920px){ .grid-2col{grid-template-columns:1fr;} }
+
+        .card {
+            background: var(--card-bg); backdrop-filter: blur(12px);
+            border-radius:1.5rem; padding:1rem; border:1px solid var(--border); margin-bottom:12px;
+        }
+        .card-title {
+            font-size:0.8rem; font-weight:700; border-left:3px solid var(--danger);
+            padding-left:10px; margin-bottom:10px; display:flex; align-items:center; gap:6px;
+        }
+        .map-mini { height:220px; border-radius:1rem; overflow:hidden; margin-bottom:4px; }
+        .entry-row { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:8px; }
+        .entry-row input, .entry-row select, .entry-row button {
+            background:#0a2a2a; border:1px solid rgba(255,255,255,0.15); padding:7px 9px;
+            border-radius:2rem; color:#fff; font-size:0.68rem; flex:1; min-width:80px;
+        }
+        .entry-row button { background:var(--danger); font-weight:bold; cursor:pointer; transition:0.15s; border:none; flex:0.6; }
+        .entry-row button:hover { background:#ff3e5e; }
+        .btn-green { background:var(--success) !important; flex:0.5; }
+
+        .capa-list, .alert-feed { max-height:200px; overflow-y:auto; }
+        .capa-item, .alert-item {
+            background:rgba(0,0,0,0.4); border-radius:1rem; padding:7px 10px;
+            margin-bottom:7px; font-size:0.68rem; border-left:2px solid var(--warning);
+        }
+        .alert-item { background:rgba(231,0,43,0.18); border-left-color:var(--danger); }
+
+        .flex-between { display:flex; justify-content:space-between; align-items:center; }
+        .sim-slider { margin-top:8px; }
+        .sim-slider .flex-between { margin:4px 0; font-size:0.7rem; }
+        input[type=range] { width:100%; accent-color:var(--accent); }
+        table { width:100%; font-size:0.63rem; border-collapse:collapse; }
+        th, td { padding:5px 3px; border-bottom:1px solid rgba(255,255,255,0.08); text-align:left; }
+        th { color:var(--accent2); }
+        .risk-badge-sm { display:inline-block; padding:2px 9px; border-radius:30px; font-size:0.6rem; font-weight:700; }
+        .risk-critical{background:#ff4d6d;color:#fff;}
+        .risk-high{background:#ffaa44;color:#000;}
+        .risk-medium{background:#ffd966;color:#000;}
+        .risk-low{background:#28a745;color:#fff;}
+
+        .toast {
+            position:fixed; bottom:20px; right:20px; background:#1E5631; padding:8px 18px;
+            border-radius:40px; font-size:0.7rem; transform:translateY(150px); transition:0.3s; z-index:999;
+        }
+        .toast.show { transform:translateY(0); }
+        .btn-icon { background:none; border:none; color:#FFB347; cursor:pointer; font-size:0.75rem; margin-left:6px; }
+        .btn-icon:hover { color:#ff6b6b; }
+        hr { margin:6px 0; border-color:rgba(0,229,255,0.12); }
+        footer { text-align:center; font-size:0.55rem; opacity:0.45; margin-top:12px; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- HEADER -->
+    <div class="header-row">
+        <div>
+            <h2><i class="fas fa-dna"></i> OH‑ARISS · One Health AMR Surveillance</h2>
+            <span class="demo-tag">🔬 TUNISIA DEMO · SIS model projection + CAPA</span>
+        </div>
+        <div class="status-pill"><i class="fas fa-database"></i> localStorage · persistent</div>
+    </div>
+
+    <!-- KPI STRIP -->
+    <div class="kpi-strip">
+        <div class="kpi"><div class="kpi-value" id="humanIdx">--<span style="font-size:0.65rem;">%</span></div><div class="kpi-label">HUMAN RISK</div><span id="humanGradeBadge" class="grade-badge">—</span></div>
+        <div class="kpi"><div class="kpi-value" id="animalIdx">--<span style="font-size:0.65rem;">%</span></div><div class="kpi-label">ANIMAL / FOOD RISK</div><span id="animalGradeBadge" class="grade-badge">—</span></div>
+        <div class="kpi"><div class="kpi-value" id="envIdx">--<span style="font-size:0.65rem;">%</span></div><div class="kpi-label">ENVIRONMENT</div><span id="envGradeBadge" class="grade-badge">—</span></div>
+        <div class="kpi"><div class="kpi-value" id="nationalGradeVal">--</div><div class="kpi-label">ONE HEALTH READINESS</div><div style="font-size:0.6rem;">trend <span id="trendIcon">↗️</span></div></div>
+        <div class="kpi"><div class="kpi-value" id="totalCasesVal">--</div><div class="kpi-label">TOTAL RECORDS</div><div style="font-size:0.6rem;">last 14 days</div></div>
+    </div>
+
+    <!-- SCENARIO BUTTONS -->
+    <div class="scenario-row" id="scenarioButtons">
+        <button class="scenario-btn" data-scenario="clinical"><i class="fas fa-hospital"></i> Clinical Outbreak</button>
+        <button class="scenario-btn" data-scenario="food"><i class="fas fa-drumstick-bite"></i> Food Contamination</button>
+        <button class="scenario-btn" data-scenario="veterinary"><i class="fas fa-cow"></i> Veterinary AMR</button>
+        <button class="scenario-btn" data-scenario="environmental"><i class="fas fa-water"></i> Water / Environment</button>
+        <button class="scenario-btn" data-scenario="university"><i class="fas fa-flask"></i> University Lab</button>
+        <button class="scenario-btn" data-scenario="full"><i class="fas fa-chart-pie"></i> Full Dashboard</button>
+        <button class="scenario-btn" data-scenario="guide"><i class="fas fa-book-open"></i> How It Works</button>
+        <button class="scenario-btn reset-btn" id="resetDataBtn"><i class="fas fa-undo-alt"></i> Reset</button>
+    </div>
+
+    <!-- EXPLANATION BOX -->
+    <div class="explain-box visible" id="explainBox">
+        💡 <strong>Welcome to OH‑ARISS:</strong> Click any scenario to load demo data, or use the form to register new isolates. The **Predictive Simulator** now uses an **SIS (Susceptible‑Infectious‑Susceptible) compartmental model** for resistant colonisation.
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="grid-2col">
+        <!-- LEFT COLUMN -->
+        <div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-map-marked-alt"></i> 24 Governorates · Risk Heatmap</div>
+                <div class="map-mini" id="map"></div>
+                <div class="flex-between" style="font-size:0.6rem;"><span>🔴 Critical</span><span>🟠 High</span><span>🟡 Moderate</span><span>🟢 Watch</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-notes-medical"></i> 📋 REPORT NEW ISOLATE / EVENT</div>
+                <div class="entry-row">
+                    <select id="caseSector"><option value="human">🏥 Human clinical</option><option value="animal">🐄 Livestock / poultry / food</option><option value="environment">💧 Wastewater / environment</option></select>
+                    <select id="caseRegion">
+                        <option>Tunis</option><option>Sfax</option><option>Sousse</option><option>Monastir</option>
+                        <option>Bizerte</option><option>Kairouan</option><option>Gabès</option><option>Gafsa</option>
+                        <option>Nabeul</option><option>Mahdia</option><option>Ariana</option><option>Ben Arous</option>
+                        <option>Manouba</option><option>Zaghouan</option><option>Béja</option><option>Jendouba</option>
+                        <option>Le Kef</option><option>Siliana</option><option>Kasserine</option><option>Sidi Bouzid</option>
+                        <option>Tozeur</option><option>Kébili</option><option>Médenine</option><option>Tataouine</option>
+                    </select>
+                </div>
+                <div class="entry-row">
+                    <select id="casePathogen">
+                        <option>Klebsiella pneumoniae CRKP</option><option>E. coli ESBL</option><option>MRSA</option><option>Salmonella Infantis</option><option>Acinetobacter baumannii</option><option>Pseudomonas aeruginosa</option><option>E. coli (non-ESBL)</option>
+                    </select>
+                    <select id="caseCompound"><option value="Ciprofloxacin">Ciprofloxacin</option><option value="Ceftriaxone">Ceftriaxone</option><option value="Meropenem">Meropenem</option><option value="Colistin">Colistin</option><option value="Tetracycline">Tetracycline</option><option value="Amoxicillin">Amoxicillin</option></select>
+                </div>
+                <div class="entry-row">
+                    <input type="number" id="caseMic" placeholder="MIC (µg/ml)" step="0.5" value="8" style="flex:0.7;">
+                    <select id="caseInterp" style="flex:0.6;"><option value="R">R – Resistant</option><option value="I">I – Intermediate</option><option value="S">S – Susceptible</option></select>
+                    <input type="text" id="resistanceProfile" placeholder="Additional resistance notes" style="flex:1.2;">
+                    <button id="submitCaseBtn"><i class="fas fa-biohazard"></i> REGISTER</button>
+                </div>
+                <div style="font-size:0.6rem;opacity:0.7;"><i class="fas fa-robot"></i> Risk ≥70 triggers automatic CAPA</div>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-clipboard-list"></i> 🛠️ CORRECTIVE ACTION PLAN (CAPA)</div>
+                <div class="entry-row">
+                    <input type="text" id="newCapDesc" placeholder="Action item description" style="flex:2;">
+                    <input type="date" id="capDueDate">
+                    <button id="addCapBtn" class="btn-green"><i class="fas fa-plus"></i> ADD</button>
+                </div>
+                <div id="capaContainer" class="capa-list"></div>
+                <div style="font-size:0.6rem;margin-top:4px;"><i class="fas fa-sync-alt"></i> CAPA linked to outbreak alerts & audit trail</div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-bell"></i> 🚨 REAL-TIME ALERTS</div>
+                <div id="alertFeed" class="alert-feed"></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-bar"></i> 📊 RISK LEVEL DISTRIBUTION</div>
+                <canvas id="riskDistChart" height="140"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-pie"></i> 🧫 TOP RESISTANT PHENOTYPES</div>
+                <canvas id="phenoChart" height="140"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-title"><i class="fas fa-chart-line"></i> 🔮 PREDICTIVE SIMULATOR (SIS model)</div>
+                <div class="sim-slider">
+                    <div class="flex-between"><span>💊 Antibiotic pressure (↑ β)</span><span id="abxVal">48%</span></div>
+                    <input type="range" id="abxPressure" min="0" max="100" value="48">
+                    <div class="flex-between"><span>🧹 Infection control (↑ γ)</span><span id="infVal">58%</span></div>
+                    <input type="range" id="infectionControl" min="0" max="100" value="58">
+                    <div class="flex-between"><span>🐓 Spillover from animals/environment</span><span id="spillVal">0.52</span></div>
+                    <input type="range" id="spillover" min="0" max="1" step="0.02" value="0.52">
+                    <canvas id="predChart" height="120"></canvas>
+                    <div style="font-size:0.6rem; margin-top:6px; opacity:0.8;">
+                        🧬 <strong>SIS model:</strong> dI/dt = β·I·(1-I) - γ·I + σ<br>
+                        I = fraction colonised with resistant strain
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer>🌍 OH‑ARISS · One Health AMR Surveillance | Tunisia Demo · CAPA & SIS projection | QR Interactive Poster</footer>
+</div>
+<div id="toastMsg" class="toast">✅ Action registered</div>
+
+<script>
+    // ==================== COORDINATES & GLOBALS ====================
+    const govCoords = { /* ... same as before ... */
+        'Tunis':[36.8065,10.1815],'Sfax':[34.7406,10.7603],'Sousse':[35.8256,10.6369],'Monastir':[35.7643,10.8121],
+        'Bizerte':[37.2744,9.8739],'Kairouan':[35.6781,10.0963],'Gabès':[33.8815,10.0982],'Gafsa':[34.4250,8.7842],
+        'Nabeul':[36.4562,10.7376],'Mahdia':[35.5049,11.0622],'Ariana':[36.8625,10.1956],'Ben Arous':[36.7546,10.2189],
+        'Manouba':[36.8078,10.0971],'Zaghouan':[36.4029,10.1426],'Béja':[36.7256,9.1817],'Jendouba':[36.5011,8.7801],
+        'Le Kef':[36.1740,8.7075],'Siliana':[36.0883,9.3744],'Kasserine':[35.1682,8.8365],'Sidi Bouzid':[35.0353,9.4857],
+        'Tozeur':[33.9197,8.1335],'Kébili':[33.7044,8.9665],'Médenine':[33.3547,10.5055],'Tataouine':[32.9297,10.4512]
+    };
+    const allRegions = Object.keys(govCoords);
+    let cases = [];
+    let capaList = [];
+    let currentScenario = null;
+
+    // WHO critical compounds & breakpoints
+    const whoCriticalCompounds = ['Ciprofloxacin','Ceftriaxone','Meropenem','Colistin'];
+    const breakpointMap = {'Ciprofloxacin':1,'Ceftriaxone':4,'Meropenem':2,'Colistin':2,'Tetracycline':8,'Amoxicillin':16};
+
+    function calculateRiskScore(sector, pathogen, compound, mic, interp) {
+        let score = 30;
+        if (whoCriticalCompounds.includes(compound)) score += 40;
+        const bp = breakpointMap[compound] || 4;
+        if (mic > bp*2) score += 30; else if (mic > bp) score += 17;
+        if (interp === 'R') score += 20; else if (interp === 'I') score += 8;
+        if (sector === 'human') score += 10; else if (sector === 'animal') score += 6; else if (sector === 'environment') score += 4;
+        if (pathogen.includes('Klebsiella') || pathogen.includes('Acinetobacter')) score += 8;
+        if (pathogen.includes('MRSA')) score += 6;
+        return Math.min(98, Math.max(15, score + Math.floor(Math.random()*6)));
+    }
+
+    function getRiskLevel(score) {
+        if (score>=80) return {level:'Critical',letter:'A',cssClass:'risk-critical',gradeClass:'grade-critical'};
+        if (score>=65) return {level:'High',letter:'B+',cssClass:'risk-high',gradeClass:'grade-high'};
+        if (score>=45) return {level:'Moderate',letter:'C',cssClass:'risk-medium',gradeClass:'grade-moderate'};
+        return {level:'Watch',letter:'D',cssClass:'risk-low',gradeClass:'grade-watch'};
+    }
+
+    // Persistence
+    function loadData() {
+        const stored = localStorage.getItem('ohariss_cases');
+        if (stored) { cases = JSON.parse(stored); } else { cases = generateSeedData(); saveCases(); }
+        const storedCapa = localStorage.getItem('ohariss_capa');
+        if (storedCapa) { capaList = JSON.parse(storedCapa); } else {
+            capaList = [
+                {id:1, description:'Enhance IPC measures in Tunis ICUs', dueDate:'2026-06-15', status:'Open'},
+                {id:2, description:'Restrict colistin use in poultry – Sfax', dueDate:'2026-05-30', status:'In progress'},
+                {id:3, description:'Wastewater genomic surveillance – Monastir', dueDate:'2026-06-10', status:'Open'}
+            ]; saveCapa();
+        }
+    }
+    function saveCases() { localStorage.setItem('ohariss_cases', JSON.stringify(cases)); }
+    function saveCapa() { localStorage.setItem('ohariss_capa', JSON.stringify(capaList)); }
+
+    function generateSeedData() {
+        const seeds = [
+            {sector:'human',region:'Tunis',pathogen:'Klebsiella pneumoniae CRKP',compound:'Meropenem',mic:16,interp:'R',resistance:'Carbapenem-R'},
+            {sector:'animal',region:'Sfax',pathogen:'E. coli ESBL',compound:'Colistin',mic:4,interp:'R',resistance:'Colistin-R'},
+            {sector:'environment',region:'Sousse',pathogen:'Acinetobacter baumannii',compound:'Ceftriaxone',mic:32,interp:'R',resistance:'MDR'},
+            {sector:'human',region:'Gafsa',pathogen:'MRSA',compound:'Ciprofloxacin',mic:2,interp:'I',resistance:'Vancomycin-Int'},
+            {sector:'animal',region:'Bizerte',pathogen:'Salmonella Infantis',compound:'Ciprofloxacin',mic:4,interp:'R',resistance:'Cipro-R'},
+            {sector:'human',region:'Sfax',pathogen:'Pseudomonas aeruginosa',compound:'Meropenem',mic:8,interp:'R',resistance:'MDR'},
+            {sector:'environment',region:'Monastir',pathogen:'E. coli ESBL',compound:'Ceftriaxone',mic:16,interp:'R',resistance:'ESBL'}
+        ];
+        return seeds.map((s,i) => ({
+            id:i+1, date: new Date(Date.now()-(7-i)*86400000).toISOString().slice(0,10),
+            ...s, riskScore: calculateRiskScore(s.sector,s.pathogen,s.compound,s.mic,s.interp)
+        }));
+    }
+
+    function addCase(sector,region,pathogen,compound,mic,interp,resNotes) {
+        const risk = calculateRiskScore(sector,pathogen,compound,mic,interp);
+        cases.push({ id:Date.now(), date:new Date().toISOString().slice(0,10), sector,region,pathogen,compound,mic,interp,resistance:resNotes||`${compound}-${interp}`, riskScore:risk });
+        saveCases();
+        refreshDashboard();
+        if (risk>=70) {
+            capaList.push({ id:Date.now()+1, description:`[AUTO] Investigate ${pathogen} in ${region} – risk ${risk}`, dueDate:new Date(Date.now()+15*86400000).toISOString().slice(0,10), status:'Open' });
+            saveCapa(); renderCAPAList(); showToast('⚠️ High risk → CAPA auto-generated');
+        } else showToast('✅ Case registered · Risk: '+getRiskLevel(risk).level);
+    }
+
+    function refreshDashboard() {
+        const human = cases.filter(c=>c.sector==='human').map(c=>c.riskScore);
+        const animal = cases.filter(c=>c.sector==='animal').map(c=>c.riskScore);
+        const env = cases.filter(c=>c.sector==='environment').map(c=>c.riskScore);
+        const hAvg = human.length ? human.reduce((a,b)=>a+b)/human.length : 40;
+        const aAvg = animal.length ? animal.reduce((a,b)=>a+b)/animal.length : 32;
+        const eAvg = env.length ? env.reduce((a,b)=>a+b)/env.length : 28;
+        const overall = hAvg*0.5 + aAvg*0.3 + eAvg*0.2;
+        document.getElementById('humanIdx').innerHTML = Math.round(hAvg)+"<span style='font-size:0.65rem;'>%</span>";
+        document.getElementById('animalIdx').innerHTML = Math.round(aAvg)+"<span style='font-size:0.65rem;'>%</span>";
+        document.getElementById('envIdx').innerHTML = Math.round(eAvg)+"<span style='font-size:0.65rem;'>%</span>";
+        document.getElementById('nationalGradeVal').innerHTML = getRiskLevel(overall).letter;
+        document.getElementById('totalCasesVal').innerHTML = cases.length;
+        const hG = getRiskLevel(hAvg); document.getElementById('humanGradeBadge').innerHTML=hG.letter; document.getElementById('humanGradeBadge').className='grade-badge '+hG.gradeClass;
+        const aG = getRiskLevel(aAvg); document.getElementById('animalGradeBadge').innerHTML=aG.letter; document.getElementById('animalGradeBadge').className='grade-badge '+aG.gradeClass;
+        const eG = getRiskLevel(eAvg); document.getElementById('envGradeBadge').innerHTML=eG.letter; document.getElementById('envGradeBadge').className='grade-badge '+eG.gradeClass;
+        document.getElementById('trendIcon').innerHTML = '↗️ +' + Math.floor(Math.random()*6+2)+'%';
+        updateMap(); updateAlerts(); renderCAPAList(); updateRiskDistChart(); updatePhenotypeChart();
+        highlightActiveBtn();
+    }
+
+    let mapInstance;
+    function updateMap() {
+        if(mapInstance) mapInstance.remove();
+        mapInstance = L.map('map').setView([34.5,9.5],6.3);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'CartoDB'}).addTo(mapInstance);
+        const agg={}, cnt={};
+        cases.forEach(c=>{ agg[c.region]=(agg[c.region]||0)+c.riskScore; cnt[c.region]=(cnt[c.region]||0)+1; });
+        for(let r in agg){
+            const avg=agg[r]/cnt[r], rl=getRiskLevel(avg);
+            const col= avg>=80?'#E7002B':(avg>=65?'#FFB347':(avg>=45?'#F4D03F':'#1DB954'));
+            if(govCoords[r]) L.circleMarker(govCoords[r],{radius:11,fillColor:col,color:'white',weight:1.2,fillOpacity:0.8}).addTo(mapInstance).bindPopup(`<b>${r}</b><br>Index: ${avg.toFixed(1)} (${rl.level})<br>Records: ${cnt[r]}`);
+        }
+        for(let r in govCoords) if(!agg[r]) L.circleMarker(govCoords[r],{radius:6,fillColor:'#2F6B5E',color:'#888',fillOpacity:0.5}).addTo(mapInstance).bindPopup(`${r}<br>No data`);
+    }
+
+    function updateAlerts() {
+        const high = cases.filter(c=>c.riskScore>=70).sort((a,b)=>b.riskScore-a.riskScore);
+        const div = document.getElementById('alertFeed');
+        if(!high.length) div.innerHTML='<div class="alert-item" style="border-left-color:#1DB954;">✅ No red alerts.</div>';
+        else div.innerHTML = high.slice(0,4).map(c=>{
+            const rl=getRiskLevel(c.riskScore);
+            return `<div class="alert-item"><i class="fas fa-skull-crosswalk"></i> <strong>${c.pathogen}</strong> · ${c.region} · ${rl.level} (${c.riskScore})<br>${c.compound} MIC:${c.mic} ${c.interp}<br><span style="font-size:0.6rem;">🚨 CAPA: ${c.sector==='human'?'ICU stewardship':(c.sector==='animal'?'Restrict colistin':'Wastewater surveillance')}</span></div>`;
+        }).join('');
+    }
+
+    function renderCAPAList() {
+        const cont = document.getElementById('capaContainer');
+        if(!capaList.length) { cont.innerHTML="<div style='font-size:0.7rem;opacity:0.7;'>No CAPA items.</div>"; return; }
+        cont.innerHTML = capaList.map(c=>`
+            <div class="capa-item">
+                <div class="flex-between"><span><i class="fas fa-tasks"></i> ${c.description.substring(0,75)}</span><button class="btn-icon" onclick="deleteCapa(${c.id})"><i class="fas fa-trash-alt"></i></button></div>
+                <div class="flex-between" style="margin-top:4px;"><span>📅 ${c.dueDate||'ASAP'}</span><span>🏷️ ${c.status||'Open'}</span></div>
+            </div>`).join('');
+    }
+    window.deleteCapa = (id)=>{ capaList=capaList.filter(c=>c.id!==id); saveCapa(); renderCAPAList(); showToast('CAPA removed'); };
+
+    function addCAPA(desc,due) {
+        if(!desc.trim()) return;
+        capaList.push({id:Date.now(), description:desc, dueDate:due||new Date().toISOString().slice(0,10), status:'Open'});
+        saveCapa(); renderCAPAList(); showToast('CAPA added');
+    }
+
+    let riskDistChart, phenChart, predChart;
+    function updateRiskDistChart() {
+        const cnt={Critical:0,High:0,Moderate:0,Watch:0};
+        cases.forEach(c=>cnt[getRiskLevel(c.riskScore).level]++);
+        const ctx=document.getElementById('riskDistChart').getContext('2d');
+        if(riskDistChart) riskDistChart.destroy();
+        riskDistChart=new Chart(ctx,{type:'bar',data:{labels:['Critical','High','Moderate','Watch'],datasets:[{label:'Records',data:[cnt.Critical,cnt.High,cnt.Moderate,cnt.Watch],backgroundColor:['#E7002B','#FFB347','#F4D03F','#1DB954'],borderRadius:8}]},options:{responsive:true,scales:{y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.08)'}}}}});
+    }
+    function updatePhenotypeChart() {
+        const map=new Map();
+        cases.forEach(c=>{const k=c.pathogen.split(' ')[0]; map.set(k,(map.get(k)||0)+1);});
+        const ctx=document.getElementById('phenoChart').getContext('2d');
+        if(phenChart) phenChart.destroy();
+        phenChart=new Chart(ctx,{type:'doughnut',data:{labels:Array.from(map.keys()),datasets:[{data:Array.from(map.values()),backgroundColor:['#E7002B','#00E5FF','#FFB347','#1DB954','#A569BD','#FF6B6B','#F4D03F']}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#ccc',font:{size:9}}}}}});
+    }
+
+    // ==================== SIS MODEL SIMULATION ====================
+    function runSIS(abx, infCtrl, spill, days=90) {
+        // abx, infCtrl in [0,100]; spill in [0,1]
+        const betaMax = 0.35;   // maximum transmission rate per day
+        const gammaMax = 0.25;  // maximum clearance rate per day
+        const sigmaScale = 0.008; // spillover force scaling
+
+        const beta = betaMax * (abx / 100);
+        const gamma = gammaMax * (infCtrl / 100);
+        const sigma = spill * sigmaScale;   // daily imported colonised fraction
+
+        // initial prevalence: a blend based on slider positions
+        const I0 = 0.05 + 0.4*(abx/100) - 0.3*(infCtrl/100) + 0.15*spill;
+        const I0_clamped = Math.min(0.95, Math.max(0.01, I0));
+
+        let I = I0_clamped;
+        const dt = 1; // daily step
+        const result = [{day:0, fraction:I}];
+        for (let day=1; day<=days; day++) {
+            // SIS: dI/dt = beta * I * (1-I) - gamma * I + sigma
+            const dI = beta * I * (1 - I) - gamma * I + sigma;
+            I += dI * dt;
+            I = Math.min(1, Math.max(0, I)); // clamp
+            if (day % 30 === 0 || day === days) {
+                result.push({day, fraction:I});
+            }
+        }
+        // ensure we have points at days 30,60,90 (and 0)
+        const points = [result.find(r=>r.day===0)];
+        [30,60,90].forEach(d => {
+            const found = result.find(r=>r.day===d);
+            if (found) points.push(found);
+        });
+        return points;
+    }
+
+    function updatePredictionChart() {
+        const abx = parseFloat(document.getElementById('abxPressure').value);
+        const inf = parseFloat(document.getElementById('infectionControl').value);
+        const spill = parseFloat(document.getElementById('spillover').value);
+        document.getElementById('abxVal').innerText = abx+'%';
+        document.getElementById('infVal').innerText = inf+'%';
+        document.getElementById('spillVal').innerText = spill.toFixed(2);
+
+        const projection = runSIS(abx, inf, spill, 90);
+        const labels = projection.map(p => p.day === 0 ? 'Now' : `+${p.day}d`);
+        const data = projection.map(p => Math.round(p.fraction * 100));
+
+        const ctx = document.getElementById('predChart').getContext('2d');
+        if (predChart) predChart.destroy();
+        predChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Resistant colonisation (%)',
+                    data,
+                    borderColor: '#00E5FF',
+                    backgroundColor: 'rgba(0,229,255,0.08)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#00E5FF'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { min:0, max:100, grid:{color:'rgba(255,255,255,0.08)'}, ticks:{color:'#ccc', callback:v=>v+'%'} },
+                    x: { ticks:{color:'#ccc', font:{size:9}} }
+                },
+                plugins: { legend: { labels:{color:'#ccc', font:{size:9}} } }
+            }
+        });
+    }
+
+    // ==================== SCENARIO SYSTEM ====================
+    const scenarioData = {
+        clinical: {
+            title:'🏥 Clinical Outbreak', explain:'💡 <strong>Clinical Outbreak:</strong> ICU cluster with ciprofloxacin-R E. coli.',
+            cases:[
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:8,interp:'R',resistance:'Cipro-R ICU'},
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:4,interp:'R',resistance:'Cipro-R urine'},
+                {sector:'human',region:'Ariana',pathogen:'Klebsiella pneumoniae CRKP',compound:'Ceftriaxone',mic:16,interp:'R',resistance:'Ceft-R'},
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:8,interp:'R',resistance:'Cipro-R wound'}
+            ]
+        },
+        food: {
+            title:'🍗 Food Contamination', explain:'💡 <strong>Food:</strong> Cipro-R Salmonella in imported chicken.',
+            cases:[
+                {sector:'animal',region:'Sfax',pathogen:'Salmonella Infantis',compound:'Ciprofloxacin',mic:4,interp:'R',resistance:'Cipro-R chicken'},
+                {sector:'animal',region:'Sousse',pathogen:'Salmonella Infantis',compound:'Ciprofloxacin',mic:2,interp:'I',resistance:'Cipro-I poultry'},
+                {sector:'animal',region:'Mahdia',pathogen:'E. coli ESBL',compound:'Tetracycline',mic:32,interp:'R',resistance:'Tet-R beef'}
+            ]
+        },
+        veterinary: {
+            title:'🐄 Veterinary AMR', explain:'💡 <strong>Veterinary:</strong> Colistin-R in dairy cattle.',
+            cases:[
+                {sector:'animal',region:'Bizerte',pathogen:'E. coli ESBL',compound:'Colistin',mic:4,interp:'R',resistance:'Col-R cow'},
+                {sector:'animal',region:'Béja',pathogen:'E. coli ESBL',compound:'Colistin',mic:2,interp:'I',resistance:'Col-I milk'}
+            ]
+        },
+        environmental: {
+            title:'💧 Environmental', explain:'💡 <strong>Water:</strong> ESBL E. coli in hospital effluent and river.',
+            cases:[
+                {sector:'environment',region:'Monastir',pathogen:'E. coli ESBL',compound:'Ceftriaxone',mic:32,interp:'R',resistance:'ESBL effluent'},
+                {sector:'environment',region:'Sousse',pathogen:'E. coli ESBL',compound:'Ceftriaxone',mic:16,interp:'R',resistance:'ESBL river'},
+                {sector:'environment',region:'Monastir',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:8,interp:'R',resistance:'Cipro-R WWTP'},
+                {sector:'environment',region:'Kairouan',pathogen:'E. coli ESBL',compound:'Amoxicillin',mic:64,interp:'R',resistance:'Amox-R well'}
+            ]
+        },
+        university: {
+            title:'🔬 University Lab', explain:'💡 <strong>Genomic:</strong> mcr-1 found across human, food, environment.',
+            cases:[
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Colistin',mic:4,interp:'R',resistance:'mcr-1 human'},
+                {sector:'animal',region:'Sfax',pathogen:'E. coli ESBL',compound:'Colistin',mic:4,interp:'R',resistance:'mcr-1 poultry'},
+                {sector:'environment',region:'Gabès',pathogen:'E. coli ESBL',compound:'Ceftriaxone',mic:32,interp:'R',resistance:'blaCTX-M-15 water'}
+            ]
+        },
+        full: {
+            title:'📊 Full Dashboard', explain:'💡 <strong>All domains:</strong> multi-sector Cipro-R alert.',
+            cases:[
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:8,interp:'R',resistance:'Clinical'},
+                {sector:'animal',region:'Sfax',pathogen:'Salmonella Infantis',compound:'Ciprofloxacin',mic:4,interp:'R',resistance:'Food'},
+                {sector:'environment',region:'Monastir',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:8,interp:'R',resistance:'Water'},
+                {sector:'animal',region:'Bizerte',pathogen:'E. coli ESBL',compound:'Colistin',mic:4,interp:'R',resistance:'Col-R cattle'},
+                {sector:'human',region:'Gafsa',pathogen:'Klebsiella pneumoniae CRKP',compound:'Meropenem',mic:16,interp:'R',resistance:'Carba-R'}
+            ]
+        },
+        guide: {
+            title:'📖 Risk Scoring Guide', explain:'💡 <strong>Algorithm:</strong> WHO compound +40, MIC > breakpoint +30, R +20, I +8, sector/pathogen modifiers.',
+            cases:[
+                {sector:'human',region:'Tunis',pathogen:'E. coli ESBL',compound:'Ciprofloxacin',mic:1,interp:'S',resistance:'Low risk'},
+                {sector:'human',region:'Sfax',pathogen:'Klebsiella pneumoniae CRKP',compound:'Meropenem',mic:16,interp:'R',resistance:'Critical'}
+            ]
+        }
+    };
+
+    function loadScenario(id) {
+        const data = scenarioData[id]; if(!data) return;
+        currentScenario = id;
+        cases = data.cases.map((s,i)=>({
+            id:Date.now()+i, date:new Date(Date.now()-(data.cases.length-i)*86400000).toISOString().slice(0,10),
+            ...s, riskScore:calculateRiskScore(s.sector,s.pathogen,s.compound,s.mic,s.interp)
+        }));
+        saveCases();
+        const highRisk = cases.filter(c=>c.riskScore>=70);
+        if(highRisk.length && id!=='guide') {
+            highRisk.forEach(c=>{
+                if(!capaList.some(cp=>cp.description.includes(c.region)&&cp.description.includes(c.pathogen))){
+                    capaList.push({id:Date.now()+Math.random()*10000, description:`[SCENARIO] Investigate ${c.pathogen} in ${c.region}`, dueDate:new Date(Date.now()+14*86400000).toISOString().slice(0,10), status:'Open'});
+                }
+            });
+            saveCapa();
+        }
+        document.getElementById('explainBox').innerHTML = data.explain;
+        refreshDashboard();
+        showToast(`📂 Scenario: ${data.title.substring(0,40)}...`);
+    }
+
+    function highlightActiveBtn() {
+        document.querySelectorAll('.scenario-btn').forEach(b=>b.classList.remove('active-scenario'));
+        if(currentScenario) {
+            const btn = document.querySelector(`.scenario-btn[data-scenario="${currentScenario}"]`);
+            if(btn) btn.classList.add('active-scenario');
+        }
+    }
+
+    function resetAllData() {
+        if(confirm('Reset to default seed data?')) {
+            localStorage.removeItem('ohariss_cases'); localStorage.removeItem('ohariss_capa');
+            cases = generateSeedData();
+            capaList = [
+                {id:1,description:'Enhance IPC measures in Tunis ICUs',dueDate:'2026-06-15',status:'Open'},
+                {id:2,description:'Restrict colistin use in poultry – Sfax',dueDate:'2026-05-30',status:'In progress'},
+                {id:3,description:'Wastewater genomic surveillance – Monastir',dueDate:'2026-06-10',status:'Open'}
+            ];
+            saveCases(); saveCapa(); currentScenario=null;
+            document.getElementById('explainBox').innerHTML = '💡 <strong>Welcome to OH‑ARISS:</strong> Click a scenario or add data.';
+            refreshDashboard(); showToast('🔄 Reset to defaults');
+        }
+    }
+
+    function showToast(msg) {
+        const t=document.getElementById('toastMsg'); t.innerText=msg; t.classList.add('show');
+        setTimeout(()=>t.classList.remove('show'),2200);
+    }
+
+    // Event listeners
+    document.getElementById('submitCaseBtn').addEventListener('click',()=>{
+        addCase(
+            document.getElementById('caseSector').value,
+            document.getElementById('caseRegion').value,
+            document.getElementById('casePathogen').value,
+            document.getElementById('caseCompound').value,
+            parseFloat(document.getElementById('caseMic').value)||4,
+            document.getElementById('caseInterp').value,
+            document.getElementById('resistanceProfile').value
+        );
+        document.getElementById('resistanceProfile').value='';
+    });
+    document.getElementById('addCapBtn').addEventListener('click',()=>{
+        const d=document.getElementById('newCapDesc').value, due=document.getElementById('capDueDate').value;
+        if(d){ addCAPA(d,due); document.getElementById('newCapDesc').value=''; } else showToast('Enter CAPA description');
+    });
+    document.querySelectorAll('.scenario-btn[data-scenario]').forEach(b=>b.addEventListener('click',()=>loadScenario(b.dataset.scenario)));
+    document.getElementById('resetDataBtn').addEventListener('click',resetAllData);
+    document.getElementById('abxPressure').addEventListener('input',updatePredictionChart);
+    document.getElementById('infectionControl').addEventListener('input',updatePredictionChart);
+    document.getElementById('spillover').addEventListener('input',updatePredictionChart);
+
+    // Init
+    loadData(); refreshDashboard(); updatePredictionChart();
+</script>
+</body>
+</html>
